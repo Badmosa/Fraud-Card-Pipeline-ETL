@@ -22,7 +22,7 @@ plt.rcParams["font.family"] = ["Segoe UI", "DejaVu Sans"]
 NAVY, TEXT, STRIPE, LINE = "#1B2A49", "#1F2933", "#F4F6FA", "#D5DBE5"
 GOOD, BAD = "#1B7F4B", "#B42318"
 DPI, FONT, PAD, ROW_H = 160, 11, 0.16, 0.36      # inches unless noted
-NUMBER = re.compile(r"^[-+]?[\d,]*\.?\d+\s?(%|s|x|MB|KB)?$")
+NUMBER = re.compile(r"^[-+]?\$?[\d,]*\.?\d+\s?(%|s|x|MB|KB)?$")
 
 
 def text_width(renderer, text, bold=False):
