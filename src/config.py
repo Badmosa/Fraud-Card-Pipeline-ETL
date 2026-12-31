@@ -16,9 +16,6 @@ from pathlib import Path
 from pyspark.sql import SparkSession
 from pyspark.sql.types import StringType, StructField, StructType
 
-# Without this, Spark on Windows may launch the Microsoft Store "python" stub.
-os.environ.setdefault("PYSPARK_PYTHON", sys.executable)
-
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE_DIR = Path.home() / "card-fraud-transactions" / "data"
 SOURCE_FILES = ["fraudTrain.csv", "fraudTest.csv"]
@@ -82,6 +79,9 @@ def get_spark(app_name="card-pipeline"):
         .config("spark.sql.shuffle.partitions", "16")
         # Fixed, so dates and hours are the same on every machine.
         .config("spark.sql.session.timeZone", "UTC")
+        # Hadoop on Windows starts winutils.exe for every file it creates. Skipping the
+        # .crc sidecar files cut the time to write 60 partitions from about 50s to 27s.
+        .config("spark.hadoop.fs.file.impl", "org.apache.hadoop.fs.RawLocalFileSystem")
         .config("spark.ui.enabled", "false")
         .config("spark.ui.showConsoleProgress", "false")
         .getOrCreate()
