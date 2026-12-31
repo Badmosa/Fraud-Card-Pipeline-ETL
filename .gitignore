@@ -1,0 +1,15 @@
+data/
+output/
+__pycache__/
+.pytest_cache/
+*.parquet
+*.csv
+*.pyc
+*.crc
+.venv/
+venv/
+spark-warehouse/
+metastore_db/
+derby.log
+hs_err_pid*.log
+replay_pid*.log
