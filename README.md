@@ -125,3 +125,69 @@ os.environ["SPARK_LOCAL_HOSTNAME"] = "localhost"
 Spark 4 turns ANSI mode on, so dividing by zero raises an error where older versions quietly returned null. Every rate
 and average here uses `F.try_divide`, which returns null for that row and lets the job carry on.
 
+## How to run
+
+Split the source into daily files. You only need to do this once:
+
+```bash
+python -m src.landing
+```
+
+Then run the pipeline:
+
+```bash
+python run_pipeline.py --layer all
+```
+
+Other ways to run it:
+
+```bash
+# One layer, for a range of drop dates
+python run_pipeline.py --layer silver --start-date 2020-12-01 --end-date 2020-12-31
+
+# Reload days that are already done
+python run_pipeline.py --layer all --start-date 2020-12-31 --end-date 2020-12-31 --force
+```
+
+| Argument | Values | Default |
+|---|---|---|
+| `--layer` | `bronze`, `silver`, `gold`, `all` | `all` |
+| `--start-date`, `--end-date` | drop dates, `YYYY-MM-DD` | every day available |
+| `--force` | reload even if nothing changed | off |
+
+Each step is logged with its row counts and time, to the screen and to `output/logs/`. The exit code is 0 when
+everything passed, 2 when a data quality check failed, and 1 for any other error, so a scheduler can tell them apart.
+
+The tests, benchmark and pictures have their own commands:
+
+```bash
+python -m pytest
+python -m src.benchmark
+python -m src.table_image
+python -m src.charts
+```
+
+## Folder structure
+
+```text
+Card-Pipeline-ETL/
+├── run_pipeline.py          the one entry point
+├── src/
+│   ├── config.py            paths, Spark session, checkpoint, partition overwrite
+│   ├── landing.py           split the CSVs into daily drops
+│   ├── bronze.py            raw load with lineage columns
+│   ├── silver.py            cleaning rules, deduplication, rejects
+│   ├── gold.py              the four summary tables
+│   ├── dq_checks.py         checks after each layer
+│   ├── benchmark.py         timing tests
+│   ├── table_image.py       result tables as images
+│   └── charts.py            charts
+├── tests/                   pytest suite on tiny samples
+├── images/                  table images used below
+├── charts/                  charts used below
+├── docs/data_dictionary.md  every column and rule
+├── requirements.txt
+├── data/                    landing files (not in Git)
+└── output/                  bronze, silver, gold, logs (not in Git)
+```
+
