@@ -86,3 +86,42 @@ from the few silver columns they need is simple and always correct.
 
 Every column and rule is described in the [data dictionary](docs/data_dictionary.md).
 
+## Setup
+
+You need Python 3.12 and Java 17.
+
+```bash
+git clone https://github.com/Badmosa/Card-Pipeline-ETL.git
+cd Card-Pipeline-ETL
+pip install -r requirements.txt
+```
+
+Put `fraudTrain.csv` and `fraudTest.csv` in `~/card-fraud-transactions/data/`, or change `SOURCE_DIR` in
+[src/config.py](src/config.py).
+
+### Running Spark on Windows
+
+Every script starts with these lines, because Spark needs them before it launches:
+
+```python
+import os
+os.environ["HADOOP_HOME"] = r"C:\hadoop"
+os.environ["PATH"] += r";C:\hadoop\bin"
+os.environ["SPARK_LOCAL_HOSTNAME"] = "localhost"
+```
+
+- **Hadoop.** Spark writes files through Hadoop, which on Windows needs `winutils.exe` and `hadoop.dll`. Put both in
+  `C:\hadoop\bin`. Without them, the first Parquet write fails.
+- **Hostname.** Spark uses the computer's name in its internal address, and a name with an underscore is not a valid
+  one. Using `localhost`, and pinning the driver to `127.0.0.1`, avoids the problem.
+- **Slow writes.** With the `hadoop.dll` on this machine, Hadoop starts `winutils.exe` for every file it creates, and
+  the pipeline creates thousands. Turning off the `.crc` sidecar files cut a 60-partition write from about 50 to 27
+  seconds. The setting is `spark.hadoop.fs.file.impl` in `get_spark()`.
+- **No Python workers.** `spark.createDataFrame` on a Python list starts extra Python processes, which timed out when
+  the laptop was short of memory. The pipeline builds its few small tables inside the JVM instead.
+
+### Dividing by zero in Spark 4
+
+Spark 4 turns ANSI mode on, so dividing by zero raises an error where older versions quietly returned null. Every rate
+and average here uses `F.try_divide`, which returns null for that row and lets the job carry on.
+
