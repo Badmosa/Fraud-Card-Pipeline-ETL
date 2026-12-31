@@ -273,3 +273,29 @@ in both years. The saw-tooth in the daily line is the weekly pattern.
 A full load from the landing files took just under 32 minutes, with checks after every layer. Silver is the slowest
 step because it removes duplicates across all the rows and then writes 730 partitions.
 
+## Proof that reruns are safe
+
+Running the same command a second time, straight after the first:
+
+![Second run](images/pipeline_rerun.png)
+
+The second run found all 730 batches already done and wrote nothing. Almost all of its four minutes went on the
+quality checks, which look at the full tables every time.
+
+![Tables after run 1 and run 2](images/incremental_proof.png)
+
+Every table has the same number of rows after both runs, and the silver amount and fraud count match too.
+
+How it works:
+
+- A small checkpoint file records each day's batch id, row count and a fingerprint of the file's contents. A day is
+  loaded only if it is new or its file has changed, so a corrected file is picked up on its own.
+- Silver and gold remember which version of the layer before them they were built from. Reloading a bronze day marks
+  that day as out of date further down.
+- A load overwrites only the partitions for the days it is processing. Loading a day twice replaces it instead of
+  adding to it.
+- The checkpoint is saved after the data. If a run dies halfway, the next one simply redoes those days.
+
+Skipping work is the easy half of that, so the reload was tested too. Forcing the last three days through
+all layers again (`--force`, 12,600 rows) left every count, the total amount and the fraud count exactly as they were.
+
