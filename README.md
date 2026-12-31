@@ -376,3 +376,23 @@ could tip the other way, but this test does not show that.
 The tables stay partitioned because the incremental loads depend on it: replacing one day means replacing one folder.
 That is a reason to partition for writing, and not a claim that it makes reading faster.
 
+## Limitations
+
+- **The data is simulated.** The fraud patterns come from a generator, so the rates here say nothing about real card
+  fraud. It is also cleaner than real data, which is why nothing was rejected.
+- **The daily feed is simulated too.** The files are cut by transaction date, so in the real run no transaction ever
+  arrives late. Late and repeated rows are only covered by the tests.
+- **It runs on one laptop in local mode.** The timings show how the options compare on this machine while it was doing
+  other things. They are not a guide to how a cluster would behave.
+- **A day is a small partition.** At about 2,500 rows a day, daily partitions make a lot of small files. It suits the
+  incremental loads, and the benchmark shows what it costs.
+- **Plain Parquet has no transactions.** Someone reading a table in the middle of a load could see it half replaced,
+  and two runs at the same time would get in each other's way.
+
+## Next steps
+
+- **Airflow** to run it each day, with one task per layer, retries, and an alert on exit code 2.
+- **Delta Lake** for atomic writes, `MERGE` on `trans_num` in place of partition overwrites, and the ability to look
+  back at earlier versions.
+- **Streaming**, reading drops with Structured Streaming as they land instead of waiting for a batch.
+- Monthly partitions, or compacting older days, to cut down the number of small files.
