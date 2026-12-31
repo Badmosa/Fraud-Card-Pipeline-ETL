@@ -299,3 +299,32 @@ How it works:
 Skipping work is the easy half of that, so the reload was tested too. Forcing the last three days through
 all layers again (`--force`, 12,600 rows) left every count, the total amount and the fraud count exactly as they were.
 
+## Data quality design
+
+![Data quality results](images/dq_results.png)
+
+Each check compares an expected value with an actual one and stores both. The gold checks compare transactions, amount
+and fraud count together, so a table with the right row count and the wrong money would still fail.
+
+![Checks across both runs](charts/dq_results.png)
+
+All 12 checks passed on the first run and again on the second.
+
+| After | What is checked | What it would catch |
+|---|---|---|
+| Bronze | rows match the landing files, in total and day by day; lineage columns are filled | a half-loaded or missing file |
+| Silver | silver + rejects = bronze, in total and day by day; no duplicate ids; no nulls in key columns | rows lost while cleaning, or loaded twice |
+| Gold | every table adds up to silver; one row per day in `daily_summary` | a stale or partly refreshed summary |
+
+The day-by-day checks matter because two errors can cancel out in a total: one day short by ten rows and another over
+by ten still adds up.
+
+Results are written to the `dq_results` table before anything is raised, so a failed run leaves a record. Then the
+pipeline stops before the next layer and names what broke. This is the message from a test that deletes a silver
+partition on purpose:
+
+```text
+DataQualityError: silver: 2 of 4 checks failed: Silver + rejects equal bronze (expected 4, got 2);
+Days where the counts differ (expected 0, got 1)
+```
+
