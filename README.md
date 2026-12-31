@@ -191,3 +191,85 @@ Card-Pipeline-ETL/
 └── output/                  bronze, silver, gold, logs (not in Git)
 ```
 
+## The pipeline, step by step
+
+### 1. Landing
+
+![Landing summary](images/landing_summary.png)
+
+All 1,852,394 source rows made it into the drop files, copied byte for byte. There are 730 drops rather than 731
+because the simulator produced nothing for 29 February 2020, so the missing day comes from the source and not from
+the split.
+
+### 2. Bronze
+
+![Bronze summary](images/bronze_summary.png)
+
+Bronze stores the 23 source fields as plain text and adds the batch id, the source file, the load time and the ingest
+date. Keeping text means a bad value like `abc` in the amount column survives, and can be shown in the rejects table
+later instead of silently becoming null.
+
+### 3. Silver
+
+![Silver summary](images/silver_summary.png)
+
+Silver gives every field a proper type, removes the `fraud_` prefix that every merchant name carries, drops the row
+number, and adds the date, hour, night flag, age and distance to the merchant. The amount is stored as a decimal, so
+totals can be compared to the cent.
+
+![Rejected rows by rule](images/silver_rejects.png)
+
+No rows broke a rule, which says the simulator writes clean data. The rules are still worth having, and the
+[tests](#tests) feed them broken rows to show each one works.
+
+A few choices behind the rules:
+
+- "Future date" means dated after the drop that delivered the row. Comparing with today's clock would make the same
+  file pass or fail depending on when it was run.
+- Only rows that pass the other rules compete in the deduplication, so a broken copy cannot push out a good one.
+- A new batch is also checked against the ids already in silver, so a transaction sent again weeks later is caught.
+
+### 4. Gold
+
+![Gold tables](images/gold_tables.png)
+
+The four tables cut the same data in different ways, so they must all add up to the same transactions, amount and
+fraud count. They do.
+
+![Busiest days](images/gold_daily.png)
+
+`daily_summary` has one row per day. The five busiest days all fall between 30 November and mid-December, and the
+busiest of all, 30 November 2020, had no fraud.
+
+![Category summary](images/gold_category.png)
+
+`category_summary` shows online shopping with the highest fraud rate at 1.59%, about ten times the rate for health and
+fitness.
+
+![Fraud rate by category](charts/fraud_by_category.png)
+
+Four of the 14 categories sit above the overall rate of 0.52%, and between them they hold 69% of all fraud transactions.
+
+![Highest-spending cards](images/gold_card.png)
+
+`card_summary` holds spend, average ticket, fraud count and active days per card. The top five cards each made more
+than 4,300 purchases and were used on over 720 of the 730 days. Card numbers are masked here, even though they are
+synthetic.
+
+![Merchants with the most fraud](images/gold_merchant.png)
+
+`merchant_summary` ranks differently by count and by rate: Kilback LLC has the most fraud transactions, but Kozey-Boehm
+has more than twice its fraud rate.
+
+![Daily volume and fraud rate](charts/daily_volume.png)
+
+December averages about 4,500 transactions a day, the most of any month, with a fraud rate below the overall 0.52%
+in both years. The saw-tooth in the daily line is the weekly pattern.
+
+### 5. Orchestration
+
+![Full run](images/pipeline_run.png)
+
+A full load from the landing files took just under 32 minutes, with checks after every layer. Silver is the slowest
+step because it removes duplicates across all the rows and then writes 730 partitions.
+
