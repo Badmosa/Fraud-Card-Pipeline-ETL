@@ -78,24 +78,23 @@ def run(spark, paths, layer="all", start=None, end=None, force=False, log=None):
         steps.append({"step": f"{name} checks", "seconds": seconds, "checks": len(checks)})
     total = time.perf_counter() - began
     log.info("DONE  %s | %.1fs", run_id, total)
-    return {"run_id": run_id, "layer": layer, "steps": steps, "seconds": total}
+    return {"run_id": run_id, "layer": layer, "dates": [start, end], "steps": steps, "seconds": total}
 
 
-def save_tables(spark, paths, outcome, previous):
-    """Result tables for the README: this run's steps, its checks, and how it compares to the last run."""
+def save_tables(outcome, previous):
+    """Result tables for the README: this run's steps, and how it compares to the last run."""
     rerun = not any(s.get("processed") for s in outcome["steps"])
     rows = []
     for s in outcome["steps"]:
         if "checks" in s:
-            rows.append([s["step"], "", "", f"{s['checks']} of {s['checks']} passed", f"{s['seconds']:.1f} s"])
+            rows.append([s["step"], "", "", "", f"{s['checks']} of {s['checks']}", f"{s['seconds']:,.1f} s"])
         else:
             rows.append([s["step"], f"{s['processed']:,}", f"{s['available'] - s['processed']:,}",
-                         f"{s['rows']:,}", f"{s['seconds']:.1f} s"])
-    rows.append(["total", "", "", "", f"{outcome['seconds']:.1f} s"])
+                         f"{s['rows']:,}", "", f"{s['seconds']:,.1f} s"])
+    rows.append(["total", "", "", "", "", f"{outcome['seconds']:,.1f} s"])
     config.save_result("pipeline_rerun" if rerun else "pipeline_run",
                        "Second run: nothing new to load" if rerun else "run_pipeline.py --layer all, from landing files",
-                       ["Step", "Batches loaded", "Already done", "Rows written", "Time"], rows)
-    dq_checks.report(spark, paths, outcome["run_id"])
+                       ["Step", "Batches loaded", "Already done", "Rows written", "Checks passed", "Time"], rows)
     if rerun and previous:
         def show(v):
             return f"{v:,}" if isinstance(v, int) else f"${float(v):,.2f}"
@@ -121,7 +120,8 @@ def main(argv=None):
         log.info("TABLES | %s", " | ".join(f"{k}={v:,}" if isinstance(v, int) else f"{k}={v}"
                                           for k, v in outcome["tables"].items()))
         if args.layer == "all" and not (args.start_date or args.end_date):
-            save_tables(spark, paths, outcome, past[-1] if past else None)
+            save_tables(outcome, past[-1] if past else None)
+            dq_checks.report(spark, paths, outcome["run_id"])
         return 0
     except dq_checks.DataQualityError as error:
         log.error("PIPELINE STOPPED, DATA QUALITY FAILURE | %s", error)
