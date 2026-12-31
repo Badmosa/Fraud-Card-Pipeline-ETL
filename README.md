@@ -340,3 +340,39 @@ The suite has 50 tests that run on a handful of made-up rows. They cover:
 - the failures: a deleted partition, a duplicated file, a gold table that drifted, and a changed header all stop the
   run.
 
+## Benchmark
+
+Three runs of each test on an Intel i5-1035G1 laptop with 8 GB of memory and other apps open. The figures are medians,
+and Spark's start-up time is left out.
+
+![Benchmark comparison](charts/benchmark_comparison.png)
+
+*Incremental loading clearly pays off. Partitioning by date does not, for reads at this size.*
+
+### Full reload or one new day?
+
+![Load benchmark](images/benchmark_load.png)
+
+Loading one new day (3,377 rows) took 333 seconds against 1,884 for everything, or 5.7 times faster. The third
+incremental run was much slower than the other two, so treat that as a rough figure.
+
+One day is 1/730 of the data, so why not faster still? The quality checks read the whole table whatever was loaded, and
+they took 176 of the 333 seconds in the median run. Rebuilding the three all-history gold tables adds more. Counting
+only the loading, one day took 157 seconds against 1,557, about ten times faster.
+
+### Does partitioning by date speed up a one-day query?
+
+![Query benchmark](images/benchmark_query.png)
+
+No, not here. The one-day query took 12.2 seconds on the partitioned table and 1.0 second on the same rows in 8 plain
+files. Nearly all of that is Spark opening the table, which means going through 730 folders before it can read
+anything.
+
+Once the table was open, the one-day query itself was quicker on the partitioned table (0.53 against 0.85 seconds),
+because Spark skipped the other days. The saving is far smaller than the cost of finding the files. Reading all days
+was slower as well, since 730 small files take more work than 8 larger ones. With much more data per day the balance
+could tip the other way, but this test does not show that.
+
+The tables stay partitioned because the incremental loads depend on it: replacing one day means replacing one folder.
+That is a reason to partition for writing, and not a claim that it makes reading faster.
+
