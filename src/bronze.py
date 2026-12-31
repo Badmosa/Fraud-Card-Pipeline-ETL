@@ -79,6 +79,6 @@ def report(spark, paths):
 if __name__ == "__main__":
     argparse.ArgumentParser(description="Load all new landing drops into bronze.").parse_args()
     session, default_paths = config.get_spark("bronze"), config.Paths()
-    print(run(session, default_paths))
+    print(run(session, default_paths), flush=True)
     report(session, default_paths)
     session.stop()
