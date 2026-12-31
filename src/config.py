@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from pyspark.sql import SparkSession
+from pyspark.sql import functions as F
 from pyspark.sql.types import StringType, StructField, StructType
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -105,6 +106,19 @@ def get_logger(log_file=None):
         handler.setFormatter(formatter)
         logger.addHandler(handler)
     return logger
+
+
+def small_frame(spark, rows, schema):
+    """A DataFrame from a few Python rows, built inside the JVM.
+
+    spark.createDataFrame(list) starts Python worker processes. On a laptop short
+    of memory they can time out, and nothing else in this pipeline needs them.
+    """
+    schema = StructType.fromDDL(schema) if isinstance(schema, str) else schema
+    if not rows:
+        return spark.range(0).select(*[F.lit(None).cast(f.dataType).alias(f.name) for f in schema])
+    structs = [F.struct(*[F.lit(v).cast(f.dataType).alias(f.name) for v, f in zip(row, schema)]) for row in rows]
+    return spark.range(1).select(F.explode(F.array(*structs)).alias("r")).select("r.*")
 
 
 # ---------------------------------------------------------------- checkpoint
