@@ -328,3 +328,15 @@ DataQualityError: silver: 2 of 4 checks failed: Silver + rejects equal bronze (e
 Days where the counts differ (expected 0, got 1)
 ```
 
+## Tests
+
+The suite has 50 tests that run on a handful of made-up rows. They cover:
+
+- the distance function, against distances that can be worked out by hand;
+- every reject rule, including values right on the boundary;
+- night hours, birthdays, the merchant prefix and duplicates;
+- the whole pipeline on small drop files: a second run, a forced reload, a new day, a transaction sent twice, a late
+  one, and a corrected file;
+- the failures: a deleted partition, a duplicated file, a gold table that drifted, and a changed header all stop the
+  run.
+
