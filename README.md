@@ -1,4 +1,4 @@
-# Card-Pipeline-ETL
+# Fraud-Card-Pipeline-ETL
 
 A batch ETL pipeline in PySpark that takes card transactions through landing, bronze, silver and gold. It loads one
 day at a time, can be rerun without creating duplicates, checks its own work after every layer, and stops with a
@@ -91,8 +91,8 @@ Every column and rule is described in the [data dictionary](docs/data_dictionary
 You need Python 3.12 and Java 17.
 
 ```bash
-git clone https://github.com/Badmosa/Card-Pipeline-ETL.git
-cd Card-Pipeline-ETL
+git clone https://github.com/Badmosa/Fraud-Card-Pipeline-ETL.git
+cd Fraud-Card-Pipeline-ETL
 pip install -r requirements.txt
 ```
 
@@ -170,7 +170,7 @@ python -m src.charts
 ## Folder structure
 
 ```text
-Card-Pipeline-ETL/
+Fraud-Card-Pipeline-ETL/
 ├── run_pipeline.py          the one entry point
 ├── src/
 │   ├── config.py            paths, Spark session, checkpoint, partition overwrite
